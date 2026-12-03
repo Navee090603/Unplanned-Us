@@ -953,9 +953,21 @@ function noteCard(a,top,title,k1,k2,big){const im=imgs.cardbg;if(im&&im.complete
   ctx.globalAlpha=a*k2;if(big){spaced(title,0,18,46,'#4a2e22',F_SANS,8,1,k2);tx('A story neither of us planned, but both became part of…',0,62,19,'#7a5640',{f:"'Playfair Display', serif",it:true,w:500});}
   else{tx(title,0,22+(1-k2)*8,50,'#4a2e22',{f:"'Playfair Display', serif",it:true,w:700});heart(0,64,20,'#e86a8a');}
   ctx.restore();}
+/* v1.26: shadowed text that fades, drawn from a prepared picture (Safari/iPhone ignore globalAlpha on shadowed text) */
+const TXL=new Map();
+function fadeText(s,x,y,size,col,font,shCol,shBlur,alpha){
+  if(!(alpha>0.004))return;   /* fully faded: draw nothing at all */
+  const sc=DPR||1,key=s+'|'+font+'|'+col+'|'+shBlur+'|'+sc;let L2=TXL.get(key);
+  if(!L2){const m=document.createElement('canvas').getContext('2d');m.font=font;const tw=m.measureText(s).width,pad=shBlur*2+6,
+      w=Math.ceil(tw+pad*2),h=Math.ceil(size*1.7+pad*2),cvL=document.createElement('canvas');cvL.width=Math.ceil(w*sc);cvL.height=Math.ceil(h*sc);
+    const o=cvL.getContext('2d');o.setTransform(sc,0,0,sc,0,0);o.font=font;o.fillStyle=col;o.textAlign='left';o.textBaseline='alphabetic';
+    o.shadowColor=shCol;o.shadowBlur=shBlur;o.fillText(s,pad,pad+size*1.2);
+    L2={cv:cvL,w,h,pad,tw,size};let ok=true;try{ok=!document.fonts||document.fonts.check(font);}catch(e){}if(ok)TXL.set(key,L2);}
+  ctx.save();ctx.globalAlpha*=alpha;ctx.shadowBlur=0;ctx.shadowColor='transparent';
+  ctx.drawImage(L2.cv,x-L2.tw/2-L2.pad,y-L2.pad-L2.size*1.2,L2.w,L2.h);ctx.restore();}
 function drawCard(){const c=st.card;if(!c)return;const a=Math.max(0,Math.min(1,c.t/30,(c.dur-c.t)/30+.6));ctx.save();ctx.globalAlpha=a;skyBG(parseInt(String(c.a).replace(/\D/g,''))||0);
   const k=clamp(c.t/45,0,1);spaced(c.a.toUpperCase(),480,206,17,'#f2d9a8',F_SANS,9,1,k);L(410,224,550,224,1,'rgba(242,217,168,.5)');
-  const k2=clamp((c.t-18)/42,0,1);ctx.globalAlpha=a*k2;ctx.shadowColor='rgba(0,0,0,.6)';ctx.shadowBlur=18;tx(c.b,480,296+(1-k2)*10,62,'#ffffff',{f:"'Playfair Display', serif",it:true,w:700});ctx.shadowBlur=0;
+  const k2=clamp((c.t-18)/42,0,1);ctx.globalAlpha=1;fadeText(c.b,480,296+(1-k2)*10,62,'#ffffff',"italic 700 62px 'Playfair Display', serif",'rgba(0,0,0,.6)',18,a*k2);
   ctx.globalAlpha=a*clamp((c.t-48)/30,0,1);heart(480,340,20,'#ff8fa8');ctx.restore();ctx.save();ctx.globalAlpha=a;cineOverlay(1);ctx.restore();ctx.globalAlpha=1;}
 /* v1.24: fixed 60 steps per real second, whatever the screen's refresh rate (fast 120 Hz phones no longer run the story at double speed) */
 const FT_STEP=1000/60;let FT_L=0,FT_A=0,FSTEPS=1;
@@ -1786,7 +1798,7 @@ async function rideOff(){
   } else {await sleep(AUTO?20:Math.max(0,19500-(performance.now()-c0)));await fadeOut(1600);}
   if(!st.endStill){st.fade=1;st.fadeT=1;}clearInterval(fw);st.crawl=null;st.tbc=null;st.nightRide=false;st.vig=false;st.props=[];
 }
-function drawFilm(){if(st.crawl)drawCrawl();if(st.tbc){const e=performance.now()-st.tbc.t0;ctx.save();ctx.globalAlpha=clamp((e-900)/1300,0,1)*(st.tbc.out?clamp(1-(performance.now()-st.tbc.out)/1200,0,1):1);ctx.shadowColor='rgba(0,0,0,.45)';ctx.shadowBlur=12;tx('To be continued… forever ❤️',480,150,40,'#fff6e6',{f:"'Playfair Display', serif",it:true,w:700});ctx.restore();}
+function drawFilm(){if(st.crawl)drawCrawl();if(st.tbc){const e=performance.now()-st.tbc.t0;fadeText('To be continued… forever ❤️',480,150,40,'#fff6e6',"italic 700 40px 'Playfair Display', serif",'rgba(0,0,0,.45)',12,clamp((e-900)/1300,0,1)*(st.tbc.out?clamp(1-(performance.now()-st.tbc.out)/1200,0,1):1));}
   if(st.pfinal&&st.bg==='poster')posterTitle(1,392);
   if(st.cineBars&&!st.ptitle)cineOverlay(st.cineBars);
   if(st.roll)drawRoll();if(st.ocard)drawOCard();if(st.ptitle)drawPTitle();}
@@ -2082,7 +2094,7 @@ function ringScene(){const g=RUNG;return new Promise(async res=>{
   if(g!==RUNG)return;
   const im=new Image();im.src=RING_END_SRC;imgs.endStill=im;res();});}
 
-/* ---------- v1.25: the ring, hidden inside the credits ---------- */
+/* ---------- v1.26: the ring, hidden inside the credits ---------- */
 const RA={z:19.330,loopA:21.7717,loopB:23.9823,back:23.9823,cow:23.9823,push:27.7777,end:30.1968};
 function ringFinale(r0,setupBeach){const g=RUNG;return new Promise(async res=>{
   const v=filmVideo('ringA'),FPSW=24000/1001;v.style.pointerEvents='';
